@@ -1,0 +1,40 @@
+spring:
+  application:
+    name: devopsflow-api
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/devopsflow}
+    username: ${DB_USERNAME:devopsflow}
+    password: ${DB_PASSWORD:devopsflow}
+  jpa:
+    hibernate:
+      ddl-auto: ${DDL_AUTO:update}
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+  jackson:
+    default-property-inclusion: non_null
+
+server:
+  port: ${SERVER_PORT:8080}
+  error:
+    include-message: never
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:RGV2T3BzRmxvd0VudGVycHJpc2VKd3RTZWNyZXRLZXlTdHJvbmdFbm91Z2gyMDI2}
+    expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+  cors:
+    allowed-origins: ${CORS_ORIGINS:http://localhost:5173,http://localhost:3000}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /api-docs
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

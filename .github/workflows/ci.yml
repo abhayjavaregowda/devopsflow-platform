@@ -1,0 +1,69 @@
+name: DevOpsFlow CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+      - name: Test and package
+        run: bash ./mvnw --batch-mode clean verify
+
+  frontend:
+    name: Frontend quality
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Lint
+        run: npm run lint
+      - name: Smoke tests
+        run: npm test
+      - name: Build production bundle
+        run: npm run build
+
+  containers:
+    name: Container validation
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Compose file
+        run: docker compose config --quiet
+      - name: Build images
+        run: docker compose build
+      - name: Start healthy stack
+        run: docker compose up --detach --wait --wait-timeout 180
+      - name: Verify public health endpoints
+        run: |
+          curl --fail http://127.0.0.1:3000/health
+          curl --fail http://127.0.0.1:8080/actuator/health
+      - name: Stop stack
+        if: always()
+        run: docker compose down --volumes

@@ -1,0 +1,55 @@
+name: devopsflow
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-devopsflow}
+      POSTGRES_USER: ${POSTGRES_USER:-devopsflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-devopsflow}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-devopsflow}
+      DB_USERNAME: ${POSTGRES_USER:-devopsflow}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-devopsflow}
+      JWT_SECRET: ${JWT_SECRET:-RGV2T3BzRmxvd0VudGVycHJpc2VKd3RTZWNyZXRLZXlTdHJvbmdFbm91Z2gyMDI2}
+      CORS_ORIGINS: http://localhost:3000
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://localhost:8080/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: /api
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "3000:80"
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
